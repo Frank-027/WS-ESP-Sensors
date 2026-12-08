@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="nl">
+
+<head>
+
+    <meta charset="UTF-8" />
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
+
+    <title>IoT WebSocket Dashboard</title>
+
+    <link rel="stylesheet" href="css/style.css" />
+
+    <script src="js/chart.umd.min.js"></script>
+    <script src="js/app.js" defer></script>
+
+</head>
+
+<body>
+
+    <header>
+
+        <h1>IoT Sensor Dashboard</h1>
+
+        <div class="header-actions">
+
+            <div id="connection-status" class="offline">
+                Niet verbonden
+            </div>
+
+            <a href="config.html" class="nav-button">
+                ⚙ Configuratie
+            </a>
+
+        </div>
+
+    </header>
+
+    <main class="container">
+
+        <!-- ================================= -->
+        <!-- ESP32-01: BME280                  -->
+        <!-- ================================= -->
+
+        <section data-device="ESP32-01">
+
+            <div class="dashboard-device-header">
+
+                <h2>ESP32-01 - BME280</h2>
+
+                <span class="dashboard-device-status status-unknown">
+                    Status onbekend
+                </span>
+
+            </div>
+
+            <div class="dashboard-device-info">
+
+                <div>
+                    <span>Meetinterval</span>
+                    <strong class="device-interval">--</strong>
+                </div>
+
+                <div>
+                    <span>Laatste meting</span>
+                    <strong class="device-last-measurement">--</strong>
+                </div>
+
+                <div>
+                    <span>Meetberichten</span>
+                    <strong class="device-message-count">--</strong>
+                </div>
+
+            </div>
+
+            <p class="device-notice" hidden></p>
+
+            <div class="device-measurements">
+
+                <div class="sensor-grid">
+
+                    <div class="sensor-card"
+                         data-field="temperature">
+
+                        <h3>Temperatuur</h3>
+
+                        <div class="value temperature">
+                            <span id="temperature">--</span> °C
+                        </div>
+
+                    </div>
+
+                    <div class="sensor-card"
+                         data-field="humidity">
+
+                        <h3>Luchtvochtigheid</h3>
+
+                        <div class="value humidity">
+                            <span id="humidity">--</span> %
+                        </div>
+
+                    </div>
+
+                    <div class="sensor-card"
+                         data-field="pressure">
+
+                        <h3>Luchtdruk</h3>
+
+                        <div class="value pressure">
+                            <span id="pressure">--</span> hPa
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="chart-grid">
+
+                    <div class="chart-card"
+                         data-field="temperature">
+
+                        <canvas id="temperatureChart"></canvas>
+
+                    </div>
+
+                    <div class="chart-card"
+                         data-field="humidity">
+
+                        <canvas id="humidityChart"></canvas>
+
+                    </div>
+
+                    <div class="chart-card"
+                         data-field="pressure">
+
+                        <canvas id="pressureChart"></canvas>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ================================= -->
+        <!-- ESP32-02: HC-SR04                 -->
+        <!-- ================================= -->
+
+        <section data-device="ESP32-02">
+
+            <div class="dashboard-device-header">
+
+                <h2>ESP32-02 - HC-SR04</h2>
+
+                <span class="dashboard-device-status status-unknown">
+                    Status onbekend
+                </span>
+
+            </div>
+
+            <div class="dashboard-device-info">
+
+                <div>
+                    <span>Meetinterval</span>
+                    <strong class="device-interval">--</strong>
+                </div>
+
+                <div>
+                    <span>Laatste meting</span>
+                    <strong class="device-last-measurement">--</strong>
+                </div>
+
+                <div>
+                    <span>Meetberichten</span>
+                    <strong class="device-message-count">--</strong>
+                </div>
+
+            </div>
+
+            <p class="device-notice" hidden></p>
+
+            <div class="device-measurements">
+
+                <div class="sensor-card"
+                     data-field="distance">
+
+                    <h3>Gemeten afstand</h3>
+
+                    <div class="value distance">
+                        <span id="distance">--</span> cm
+                    </div>
+
+                </div>
+
+                <div class="chart-card"
+                     data-field="distance">
+
+                    <canvas id="distanceChart"></canvas>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

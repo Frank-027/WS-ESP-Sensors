@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="nl">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>IoT Device Management</title>
+
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/config.css">
+
+    <script src="js/config.js" defer></script>
+
+</head>
+
+<body>
+
+    <header>
+
+        <h1>IoT Device Management</h1>
+
+        <div class="header-actions">
+
+            <div id="connection-status" class="offline">
+                Niet verbonden
+            </div>
+
+            <a href="index.html" class="nav-button">
+                ← Dashboard
+            </a>
+
+        </div>
+
+    </header>
+
+    <main class="container">
+
+        <h2>Device configuratie</h2>
+
+        <p id="device-summary">
+            Wachten op device-informatie...
+        </p>
+
+        <div id="message-box" hidden></div>
+
+        <div id="device-list">
+
+            <!--
+                De ESP32-kaarten worden hier
+                dynamisch aangemaakt door JavaScript.
+            -->
+
+        </div>
+
+    </main>
+
+</body>
+
+</html>
