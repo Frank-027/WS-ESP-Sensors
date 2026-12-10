@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <Wire.h>
+#include <Adafruit_BME280.h>
 #include <WebSocketsClient.h>
 #include <ArduinoJson.h>
 
@@ -16,30 +18,31 @@ const uint16_t ws_port = 8000;
 const char* ws_path = "/sensors";
 
 // Identificatie ESP32
-#define DEVICE_ID "ESP32-02"
-#define SENSOR_TYPE "HC-SR04"
+#define DEVICE_ID "ESP32-01"
+#define SENSOR_TYPE "BME280"
 
-// HC-SR04 pinnen
-#define TRIG_PIN 5
-#define ECHO_PIN 18
-
-// Geluidssnelheid in cm/microseconde
-#define GELUID_SNELHEID 0.0343
+// I2C pinnen
+#define SDA_PIN 21
+#define SCL_PIN 22
 
 // ==========================================
 // Objecten
 // ==========================================
 
+Adafruit_BME280 bme;
 WebSocketsClient webSocket;
 
 // ==========================================
 // Dynamische configuratie
 // ==========================================
 
-unsigned long meetInterval = 500;
+unsigned long meetInterval = 2000;
 
 bool dataEnabled = true;
-bool sendDistance = true;
+
+bool sendTemperature = true;
+bool sendHumidity = true;
+bool sendPressure = true;
 
 // ==========================================
 // Statusvariabelen
@@ -87,7 +90,9 @@ void addConfiguration(JsonDocument& doc) {
 
     JsonObject fields = doc["fields"].to<JsonObject>();
 
-    fields["distance"] = sendDistance;
+    fields["temperature"] = sendTemperature;
+    fields["humidity"] = sendHumidity;
+    fields["pressure"] = sendPressure;
 }
 
 
@@ -106,7 +111,9 @@ void registerDevice() {
     JsonArray capabilities =
         doc["capabilities"].to<JsonArray>();
 
-    capabilities.add("distance");
+    capabilities.add("temperature");
+    capabilities.add("humidity");
+    capabilities.add("pressure");
 
     addConfiguration(doc);
 
@@ -179,78 +186,109 @@ void processCommand(uint8_t* payload,
 
     if (strcmp(action, "configure") == 0) {
 
-    unsigned long nieuwInterval = meetInterval;
-    bool nieuwDistance = sendDistance;
+        // Eerst tijdelijke variabelen gebruiken
+        unsigned long nieuwInterval = meetInterval;
 
-    // Meetinterval controleren
-    if (doc["interval"].is<JsonVariant>()) {
+        bool nieuwTemperature = sendTemperature;
+        bool nieuwHumidity = sendHumidity;
+        bool nieuwPressure = sendPressure;
 
-        if (!doc["interval"].is<unsigned long>()) {
+        // Meetinterval controleren
+        if (doc["interval"].is<JsonVariant>()) {
 
-            sendAck(action, false,
-                    "Ongeldig meetinterval");
-
-            return;
-        }
-
-        nieuwInterval =
-            doc["interval"].as<unsigned long>();
-
-        if (nieuwInterval < 100 ||
-            nieuwInterval > 60000) {
-
-            sendAck(action, false,
-                    "Interval moet tussen 100 en 60000 ms liggen");
-
-            return;
-        }
-    }
-
-    // Geselecteerde meetwaarden verwerken
-    if (doc["fields"].is<JsonVariant>()) {
-
-        if (!doc["fields"].is<JsonObject>()) {
-
-            sendAck(action, false,
-                    "Ongeldige fields");
-
-            return;
-        }
-
-        JsonObject fields =
-            doc["fields"].as<JsonObject>();
-
-        if (fields["distance"].is<JsonVariant>()) {
-
-            if (!fields["distance"].is<bool>()) {
+            if (!doc["interval"].is<unsigned long>()) {
 
                 sendAck(action, false,
-                        "Ongeldige distance instelling");
+                        "Ongeldig meetinterval");
 
                 return;
             }
 
-            nieuwDistance =
-                fields["distance"].as<bool>();
+            nieuwInterval =
+                doc["interval"].as<unsigned long>();
+
+            if (nieuwInterval < 500 ||
+                nieuwInterval > 60000) {
+
+                sendAck(action, false,
+                        "Interval moet tussen 500 en 60000 ms liggen");
+
+                return;
+            }
         }
+
+        // Geselecteerde meetwaarden verwerken
+        if (doc["fields"].is<JsonObject>()) {
+
+            if (!doc["fields"].is<JsonObject>()) {
+
+                sendAck(action, false,
+                        "Ongeldige fields");
+
+                return;
+            }
+
+            JsonObject fields =
+                doc["fields"].as<JsonObject>();
+
+            if (fields["temperature"].is<JsonVariant>()) {
+
+                if (!fields["temperature"].is<bool>()) {
+                    sendAck(action, false,
+                            "Ongeldige temperature instelling");
+                    return;
+                }
+
+                nieuwTemperature =
+                    fields["temperature"].as<bool>();
+            }
+
+            if (fields["humidity"].is<JsonVariant>()) {
+
+                if (!fields["humidity"].is<bool>()) {
+                    sendAck(action, false,
+                            "Ongeldige humidity instelling");
+                    return;
+                }
+
+                nieuwHumidity =
+                    fields["humidity"].as<bool>();
+            }
+
+            if (fields["pressure"].is<JsonVariant>()) {
+
+                if (!fields["pressure"].is<bool>()) {
+                    sendAck(action, false,
+                            "Ongeldige pressure instelling");
+                    return;
+                }
+
+                nieuwPressure =
+                    fields["pressure"].as<bool>();
+            }
+        }
+
+        // Minstens één meetwaarde selecteren
+        if (!nieuwTemperature &&
+            !nieuwHumidity &&
+            !nieuwPressure) {
+
+            sendAck(action, false,
+                    "Selecteer minstens een meetwaarde");
+
+            return;
+        }
+
+        // Nieuwe configuratie toepassen
+        meetInterval = nieuwInterval;
+
+        sendTemperature = nieuwTemperature;
+        sendHumidity = nieuwHumidity;
+        sendPressure = nieuwPressure;
+
+        sendAck(action, true,
+                "Configuratie aangepast");
     }
-
-    // Minstens een meetwaarde selecteren
-    if (!nieuwDistance) {
-
-        sendAck(action, false,
-                "Selecteer minstens een meetwaarde of gebruik pause");
-
-        return;
-    }
-
-    // Nieuwe configuratie toepassen
-    meetInterval = nieuwInterval;
-    sendDistance = nieuwDistance;
-
-    sendAck(action, true,
-            "Configuratie aangepast");
-}
 
 
     // --------------------------------------
@@ -334,6 +372,7 @@ void webSocketEvent(WStype_t type,
 
             wsConnected = true;
 
+            // Registreren bij iedere verbinding
             registerDevice();
 
             break;
@@ -366,35 +405,6 @@ void webSocketEvent(WStype_t type,
 
 
 // ==========================================
-// Afstand meten
-// ==========================================
-
-float meetAfstand() {
-
-    digitalWrite(TRIG_PIN, LOW);
-    delayMicroseconds(2);
-
-    digitalWrite(TRIG_PIN, HIGH);
-    delayMicroseconds(10);
-
-    digitalWrite(TRIG_PIN, LOW);
-
-    unsigned long duur = pulseIn(
-        ECHO_PIN, HIGH, 30000
-    );
-
-    // Geen echo ontvangen
-    if (duur == 0) {
-        return -1.0;
-    }
-
-    float afstand = duur * GELUID_SNELHEID / 2.0;
-
-    return afstand;
-}
-
-
-// ==========================================
 // Meetwaarden verzenden
 // ==========================================
 
@@ -406,19 +416,25 @@ void sendMeasurements() {
     doc["device"] = DEVICE_ID;
     doc["sensor"] = SENSOR_TYPE;
 
-    if (sendDistance) {
+    // Temperatuur
+    if (sendTemperature) {
 
-        float afstand = meetAfstand();
+        doc["temperature"] =
+            bme.readTemperature();
+    }
 
-        if (afstand < 0) {
+    // Luchtvochtigheid
+    if (sendHumidity) {
 
-            doc["distance"] = nullptr;
+        doc["humidity"] =
+            bme.readHumidity();
+    }
 
-        } else {
+    // Luchtdruk
+    if (sendPressure) {
 
-            doc["distance"] = afstand;
-
-        }
+        doc["pressure"] =
+            bme.readPressure() / 100.0;
     }
 
     sendJson(doc);
@@ -433,10 +449,23 @@ void setup() {
 
     Serial.begin(115200);
 
-    pinMode(TRIG_PIN, OUTPUT);
-    pinMode(ECHO_PIN, INPUT);
+    // I2C initialiseren
+    Wire.begin(SDA_PIN, SCL_PIN);
 
-    digitalWrite(TRIG_PIN, LOW);
+    // BME280 initialiseren
+    if (!bme.begin(0x76)) {
+
+        if (!bme.begin(0x77)) {
+
+            Serial.println("BME280 niet gevonden!");
+
+            while (true) {
+                delay(1000);
+            }
+        }
+    }
+
+    Serial.println("BME280 gevonden");
 
     // Verbinden met WiFi
     WiFi.mode(WIFI_STA);
